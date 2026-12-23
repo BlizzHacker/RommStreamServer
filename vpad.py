@@ -156,15 +156,27 @@ class VirtualPad:
         return True
 
     def axes(self, values) -> bool:
-        """Left/right stick, as [lx, ly, rx, ry] in -1.0..1.0.
+        """Stick and trigger axes from the client.
 
-        The client already uses the Gamepad API's sign convention (up is
-        negative), which is the same as evdev's, so no inversion here.
+        The array is up to SIX elements:
+          [lx, ly, rx, ry, leftTrigger, rightTrigger]
+
+        Elements 0–3 are the analog sticks in -1.0..1.0 (the Gamepad API's sign
+        convention, which matches evdev's — no inversion needed). Elements 4–5
+        are the analog triggers in 0.0..1.0, mapped to ABS_Z/ABS_RZ (0–255).
+
+        Older clients send only four elements; the triggers are simply not
+        updated in that case and keep whatever value the digital press()
+        path last set. Newer clients send all six, giving racing games
+        proportional brake and accelerator for the first time.
         """
         e = self._e
-        codes = (e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY)
+        values = values or []
         wrote = False
-        for code, raw in zip(codes, values or []):
+
+        # Analog sticks: elements 0–3, range -1.0..1.0 → -32767..32767
+        stick_codes = (e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY)
+        for code, raw in zip(stick_codes, values[:4]):
             try:
                 v = float(raw)
             except (TypeError, ValueError):
@@ -172,6 +184,19 @@ class VirtualPad:
             v = max(-1.0, min(1.0, v))
             self._ui.write(e.EV_ABS, code, int(round(v * AXIS_MAX)))
             wrote = True
+
+        # Analog triggers: elements 4–5, range 0.0..1.0 → 0..255
+        if len(values) > 4:
+            trigger_codes = (e.ABS_Z, e.ABS_RZ)
+            for code, raw in zip(trigger_codes, values[4:6]):
+                try:
+                    v = float(raw)
+                except (TypeError, ValueError):
+                    continue
+                v = max(0.0, min(1.0, v))
+                self._ui.write(e.EV_ABS, code, int(round(v * 255)))
+                wrote = True
+
         if wrote:
             self._ui.syn()
         return wrote

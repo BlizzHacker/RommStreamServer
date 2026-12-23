@@ -112,7 +112,8 @@ async def start_retroarch(platform_slug: str, rom_path: str, display_num: int,
     args += ['--appendconfig', str(cfg)]
     env['XDG_RUNTIME_DIR'] = '/tmp'
     if pad_event:
-        # SDL2's udev-less fallback opens exactly this node; see vpad.event_node.
+        # SDL2's udev-less fallback opens exactly this node; see
+        # vpad.VirtualPad.event_node.
         env['SDL_JOYSTICK_DEVICE'] = pad_event
     # HOME is still deliberately NOT set: RetroArch must never discover a stray
     # ~/.config/retroarch config that fights the -c file above.

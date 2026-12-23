@@ -107,6 +107,21 @@ class VirtualPad:
             except OSError as ex:
                 log.warning('could not create %s: %s', path, ex)
 
+    @property
+    def event_node(self) -> str | None:
+        """Path to the evdev event node (e.g. '/dev/input/event3'), or None.
+
+        server.py passes this to runner_retroarch.start_retroarch() as
+        SDL_JOYSTICK_DEVICE so SDL2's udev-less fallback can open the pad.
+        Previously this attribute did not exist, causing an AttributeError
+        (caught as HTTP 500) on every WebRTC HTTP-offer session that
+        successfully created a virtual pad.
+        """
+        for path in self._nodes:
+            if path.name.startswith('event'):
+                return str(path)
+        return None
+
     def _sysfs_nodes(self):
         """The event*/js* node names belonging to our device, via sysfs.
 
